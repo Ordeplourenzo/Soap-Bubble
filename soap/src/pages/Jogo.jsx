@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { HandLandmarker } from "@mediapipe/tasks-vision";
 
 function tocarSomPop(audioCtx) {
@@ -41,90 +41,69 @@ function guardarRecorde(pontosFinais) {
 }
 
 export default function Jogo() {
+  const navigate = useNavigate();
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const btnComecarRef = useRef(null);
+  const btnVoltarRef = useRef(null);
+
   const [estado, setEstado] = useState("carregando");
   const [erroMsg, setErroMsg] = useState("");
   const [pontos, setPontos] = useState(0);
   const [tempoRestante, setTempoRestante] = useState(60);
+  const [cursor, setCursor] = useState({
+    visivel: false,
+    x: 0,
+    y: 0,
+    progresso: 0,
+    alvo: "",
+  });
 
   const jogoRef = useRef({
-    rodando: false,
+    modo: "carregando",
     bolhas: [],
     particulas: [],
     ultimoSpawn: 0,
     palmaAte: 0,
     ultimoPontoPalma: null,
     pontosAtuais: 0,
+    alvoAtual: "",
+    inicioHover: 0,
     handLandmarker: null,
     audioCtx: null,
     animId: null,
   });
 
-  useEffect(() => {
-    let ativo = true;
-
-    async function carregarModelo() {
-      try {
-        const vision = {
-          wasmLoaderPath: "/wasm/vision_wasm_internal.js",
-          wasmBinaryPath: "/wasm/vision_wasm_internal.wasm",
-        };
-        const modelUrl = "/hand_landmarker.task";
-
-        let landmarker;
-        try {
-          landmarker = await HandLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
-            runningMode: "VIDEO",
-            numHands: 2,
-          });
-        } catch {
-          landmarker = await HandLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
-            runningMode: "VIDEO",
-            numHands: 2,
-          });
-        }
-
-        if (!ativo) {
-          landmarker.close();
-          return;
-        }
-        jogoRef.current.handLandmarker = landmarker;
-        setEstado("pronto");
-      } catch (err) {
-        if (ativo) {
-          setErroMsg(
-            "Erro ao carregar o modelo: " + (err?.message || String(err)),
-          );
-          setEstado("erro");
-        }
-      }
+  const atualizarModo = (novoEstado) => {
+    jogoRef.current.modo = novoEstado;
+    setEstado(novoEstado);
+  };
+  const iniciarPartida = () => {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!jogoRef.current.audioCtx && AudioContext) {
+      jogoRef.current.audioCtx = new AudioContext();
     }
 
-    carregarModelo();
+    jogoRef.current.bolhas = [];
+    jogoRef.current.particulas = [];
+    jogoRef.current.ultimoSpawn = performance.now();
+    jogoRef.current.pontosAtuais = 0;
+    jogoRef.current.palmaAte = 0;
+    jogoRef.current.alvoAtual = "";
+    setCursor({ visivel: false, x: 0, y: 0, progresso: 0, alvo: "" });
+    setPontos(0);
+    setTempoRestante(60);
+    atualizarModo("jogando");
+  };
 
-    return () => {
-      ativo = false;
-      jogoRef.current.rodando = false;
-      if (jogoRef.current.animId) cancelAnimationFrame(jogoRef.current.animId);
-      if (jogoRef.current.handLandmarker)
-        jogoRef.current.handLandmarker.close();
-      if (videoRef.current?.srcObject) {
-        videoRef.current.srcObject.getTracks().forEach((t) => t.stop());
-      }
-    };
-  }, []);
   useEffect(() => {
     if (estado !== "jogando") return;
     const intervalo = setInterval(() => {
       setTempoRestante((t) => {
         if (t <= 1) {
           clearInterval(intervalo);
-          jogoRef.current.rodando = false;
           guardarRecorde(jogoRef.current.pontosAtuais);
-          setEstado("fim");
+          atualizarModo("fim");
           return 0;
         }
         return t - 1;
@@ -132,39 +111,6 @@ export default function Jogo() {
     }, 1000);
     return () => clearInterval(intervalo);
   }, [estado]);
-
-  const iniciarJogo = async () => {
-    try {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!jogoRef.current.audioCtx && AudioContext) {
-        jogoRef.current.audioCtx = new AudioContext();
-      }
-
-      if (!videoRef.current.srcObject) {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 1280, height: 720, facingMode: "user" },
-          audio: false,
-        });
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
-      }
-
-      jogoRef.current.bolhas = [];
-      jogoRef.current.particulas = [];
-      jogoRef.current.ultimoSpawn = performance.now();
-      jogoRef.current.pontosAtuais = 0;
-      jogoRef.current.palmaAte = 0;
-      jogoRef.current.rodando = true;
-      setPontos(0);
-      setTempoRestante(60);
-      setEstado("jogando");
-
-      loopJogo();
-    } catch {
-      setErroMsg("Não foi possível aceder à câmara. Verifique as permissões.");
-      setEstado("erro");
-    }
-  };
 
   const criarBolha = (largura) => {
     const raio = 30 + Math.random() * 28;
@@ -233,133 +179,268 @@ export default function Jogo() {
     ctx.fill();
     ctx.restore();
   };
-  const loopJogo = () => {
-    const state = jogoRef.current;
-    if (!state.rodando) return;
+  useEffect(() => {
+    let ativo = true;
 
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (video.videoWidth && canvas.width !== video.videoWidth) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-    }
-
-    const largura = canvas.width;
-    const altura = canvas.height;
-    const agora = performance.now();
-
-    ctx.clearRect(0, 0, largura, altura);
-
-    let pontoPalma = null;
-    if (state.handLandmarker && video.readyState >= 2) {
-      const resultados = state.handLandmarker.detectForVideo(video, agora);
-      const maos = resultados.landmarks || [];
-      const centrosMaos = [];
-
-      for (const mao of maos) {
-        const pulso = mao.at(0);
-        const centro = mao.at(9);
-        const cx = (1 - (pulso.x + centro.x) / 2) * largura;
-        const cy = ((pulso.y + centro.y) / 2) * altura;
-        centrosMaos.push({ x: cx, y: cy });
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
-        ctx.lineWidth = 3;
-        ctx.stroke();
+    const verificarBotao = (x, y) => {
+      const lista = [
+        { id: "comecar", el: btnComecarRef.current },
+        { id: "voltar", el: btnVoltarRef.current },
+      ];
+      for (const item of lista) {
+        if (!item.el) continue;
+        const r = item.el.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
+          return item.id;
       }
+      return "";
+    };
 
-      if (centrosMaos.length === 2) {
-        const mao1 = centrosMaos.at(0);
-        const mao2 = centrosMaos.at(1);
-        const distanciaMaos = Math.hypot(mao1.x - mao2.x, mao1.y - mao2.y);
-        const limitePalma = largura * 0.16;
+    const loopPrincipal = () => {
+      if (!ativo) return;
+      const state = jogoRef.current;
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
 
-        ctx.beginPath();
-        ctx.moveTo(mao1.x, mao1.y);
-        ctx.lineTo(mao2.x, mao2.y);
-        ctx.strokeStyle =
-          distanciaMaos < limitePalma ? "#facc15" : "rgba(255, 255, 255, 0.25)";
-        ctx.lineWidth = distanciaMaos < limitePalma ? 5 : 2;
-        ctx.stroke();
+      if (video && canvas && state.handLandmarker && video.readyState >= 2) {
+        const ctx = canvas.getContext("2d");
+        if (video.videoWidth && canvas.width !== video.videoWidth) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+        }
 
-        if (distanciaMaos < limitePalma) {
-          state.palmaAte = agora + 220;
-          state.ultimoPontoPalma = {
-            x: (mao1.x + mao2.x) / 2,
-            y: (mao1.y + mao2.y) / 2,
-          };
+        const largura = canvas.width;
+        const altura = canvas.height;
+        const agora = performance.now();
+        ctx.clearRect(0, 0, largura, altura);
+
+        const resultados = state.handLandmarker.detectForVideo(video, agora);
+        const maos = resultados.landmarks || [];
+
+        if (state.modo === "pronto" || state.modo === "fim") {
+          if (maos.length > 0) {
+            const indicador = maos.at(0).at(8);
+            const x = (1 - indicador.x) * window.innerWidth;
+            const y = indicador.y * window.innerHeight;
+            const tocado = verificarBotao(x, y);
+
+            if (tocado) {
+              if (state.alvoAtual !== tocado) {
+                state.alvoAtual = tocado;
+                state.inicioHover = agora;
+              }
+              const progresso = Math.min((agora - state.inicioHover) / 1500, 1);
+              setCursor({ visivel: true, x, y, progresso, alvo: tocado });
+
+              if (progresso >= 1) {
+                state.alvoAtual = "";
+                if (tocado === "comecar") {
+                  iniciarPartida();
+                } else if (tocado === "voltar") {
+                  ativo = false;
+                  navigate("/");
+                  return;
+                }
+              }
+            } else {
+              state.alvoAtual = "";
+              setCursor({ visivel: true, x, y, progresso: 0, alvo: "" });
+            }
+          } else {
+            state.alvoAtual = "";
+            setCursor((c) =>
+              c.visivel ? { ...c, visivel: false, progresso: 0, alvo: "" } : c,
+            );
+          }
+        }
+
+        if (state.modo === "jogando") {
+          let pontoPalma = null;
+          const centrosMaos = [];
+
+          for (const mao of maos) {
+            const pulso = mao.at(0);
+            const centro = mao.at(9);
+            const cx = (1 - (pulso.x + centro.x) / 2) * largura;
+            const cy = ((pulso.y + centro.y) / 2) * altura;
+            centrosMaos.push({ x: cx, y: cy });
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+          }
+
+          if (centrosMaos.length === 2) {
+            const mao1 = centrosMaos.at(0);
+            const mao2 = centrosMaos.at(1);
+            const distanciaMaos = Math.hypot(mao1.x - mao2.x, mao1.y - mao2.y);
+            const limitePalma = largura * 0.16;
+
+            ctx.beginPath();
+            ctx.moveTo(mao1.x, mao1.y);
+            ctx.lineTo(mao2.x, mao2.y);
+            ctx.strokeStyle =
+              distanciaMaos < limitePalma
+                ? "#facc15"
+                : "rgba(255, 255, 255, 0.25)";
+            ctx.lineWidth = distanciaMaos < limitePalma ? 5 : 2;
+            ctx.stroke();
+
+            if (distanciaMaos < limitePalma) {
+              state.palmaAte = agora + 220;
+              state.ultimoPontoPalma = {
+                x: (mao1.x + mao2.x) / 2,
+                y: (mao1.y + mao2.y) / 2,
+              };
+            }
+          }
+
+          if (agora < state.palmaAte && state.ultimoPontoPalma) {
+            pontoPalma = state.ultimoPontoPalma;
+            ctx.beginPath();
+            ctx.arc(pontoPalma.x, pontoPalma.y, 75, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(250, 204, 21, 0.28)";
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = "#facc15";
+            ctx.stroke();
+          }
+
+          if (agora - state.ultimoSpawn > 750) {
+            state.bolhas.push(criarBolha(largura));
+            state.ultimoSpawn = agora;
+          }
+
+          let pontosGanhos = 0;
+          state.bolhas = state.bolhas.filter((b) => {
+            b.y += b.velY;
+            b.faseOscilacao += b.velOscilacao;
+            b.x += Math.sin(b.faseOscilacao) * 1.1;
+            b.matiz = (b.matiz + 0.6) % 360;
+
+            if (
+              pontoPalma &&
+              Math.hypot(pontoPalma.x - b.x, pontoPalma.y - b.y) < b.raio + 75
+            ) {
+              pontosGanhos += 10;
+              criarParticulas(b.x, b.y, b.matiz);
+              tocarSomPop(state.audioCtx);
+              return false;
+            }
+
+            desenharBolhaSabao(ctx, b);
+            return b.y - b.raio < altura + 20;
+          });
+
+          if (pontosGanhos > 0) {
+            state.pontosAtuais += pontosGanhos;
+            setPontos(state.pontosAtuais);
+          }
+
+          state.particulas = state.particulas.filter((p) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.12;
+            p.vida -= 0.035;
+            if (p.vida <= 0) return false;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.raio, 0, Math.PI * 2);
+            ctx.fillStyle = `hsla(${p.matiz}, 90%, 75%, ${p.vida})`;
+            ctx.fill();
+            return true;
+          });
         }
       }
 
-      if (agora < state.palmaAte && state.ultimoPontoPalma) {
-        pontoPalma = state.ultimoPontoPalma;
-        ctx.beginPath();
-        ctx.arc(pontoPalma.x, pontoPalma.y, 75, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(250, 204, 21, 0.28)";
-        ctx.fill();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = "#facc15";
-        ctx.stroke();
+      jogoRef.current.animId = requestAnimationFrame(loopPrincipal);
+    };
+    async function prepararTudo() {
+      try {
+        const vision = {
+          wasmLoaderPath: "/wasm/vision_wasm_internal.js",
+          wasmBinaryPath: "/wasm/vision_wasm_internal.wasm",
+        };
+        const modelUrl = "/hand_landmarker.task";
+
+        let landmarker;
+        try {
+          landmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: "GPU" },
+            runningMode: "VIDEO",
+            numHands: 2,
+          });
+        } catch {
+          landmarker = await HandLandmarker.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: modelUrl, delegate: "CPU" },
+            runningMode: "VIDEO",
+            numHands: 2,
+          });
+        }
+
+        if (!ativo) {
+          landmarker.close();
+          return;
+        }
+        jogoRef.current.handLandmarker = landmarker;
+
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 1280, height: 720, facingMode: "user" },
+          audio: false,
+        });
+
+        if (!ativo) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        atualizarModo("pronto");
+        loopPrincipal();
+      } catch (err) {
+        if (ativo) {
+          setErroMsg(
+            "Erro ao iniciar câmara: " + (err?.message || String(err)),
+          );
+          atualizarModo("erro");
+        }
       }
     }
 
-    if (agora - state.ultimoSpawn > 750) {
-      state.bolhas.push(criarBolha(largura));
-      state.ultimoSpawn = agora;
-    }
+    prepararTudo();
 
-    let pontosGanhos = 0;
-    state.bolhas = state.bolhas.filter((b) => {
-      b.y += b.velY;
-      b.faseOscilacao += b.velOscilacao;
-      b.x += Math.sin(b.faseOscilacao) * 1.1;
-      b.matiz = (b.matiz + 0.6) % 360;
-
-      if (
-        pontoPalma &&
-        Math.hypot(pontoPalma.x - b.x, pontoPalma.y - b.y) < b.raio + 75
-      ) {
-        pontosGanhos += 10;
-        criarParticulas(b.x, b.y, b.matiz);
-        tocarSomPop(state.audioCtx);
-        return false;
+    return () => {
+      ativo = false;
+      if (jogoRef.current.animId) cancelAnimationFrame(jogoRef.current.animId);
+      if (jogoRef.current.handLandmarker)
+        jogoRef.current.handLandmarker.close();
+      if (videoRef.current?.srcObject) {
+        videoRef.current.srcObject.getTracks().forEach((t) => t.stop());
       }
-
-      desenharBolhaSabao(ctx, b);
-      return b.y - b.raio < altura + 20;
-    });
-
-    if (pontosGanhos > 0) {
-      state.pontosAtuais += pontosGanhos;
-      setPontos(state.pontosAtuais);
-    }
-
-    state.particulas = state.particulas.filter((p) => {
-      p.x += p.vx;
-      p.y += p.vy;
-      p.vy += 0.12;
-      p.vida -= 0.035;
-      if (p.vida <= 0) return false;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.raio, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${p.matiz}, 90%, 75%, ${p.vida})`;
-      ctx.fill();
-      return true;
-    });
-
-    state.animId = requestAnimationFrame(loopJogo);
-  };
+    };
+  }, [navigate]);
 
   return (
     <div className="jogo-wrapper">
       <div className="palco">
         <video ref={videoRef} className="webcam-espelhada" playsInline muted />
         <canvas ref={canvasRef} className="camada-jogo" />
+
+        {cursor.visivel && estado !== "jogando" && (
+          <div
+            className="cursor-gesto"
+            style={{
+              left: `${cursor.x}px`,
+              top: `${cursor.y}px`,
+              background: `conic-gradient(#facc15 ${cursor.progresso * 360}deg, rgba(56, 189, 248, 0.35) 0deg)`,
+            }}
+          >
+            <div className="cursor-centro" />
+          </div>
+        )}
+
         {estado === "jogando" && (
           <div className="hud">
             <Link to="/" className="btn-sair">
@@ -384,16 +465,25 @@ export default function Jogo() {
 
               {estado === "pronto" && (
                 <>
+                  <span className="emblema">Aponta o dedo indicador</span>
                   <h1>Tudo Pronto!</h1>
                   <p>
                     Junta as duas mãos em cima das bolhas de sabão para as
                     rebentar.
                   </p>
                   <div className="botoes-menu">
-                    <button className="btn-principal" onClick={iniciarJogo}>
-                      Ligar Câmara e Começar
+                    <button
+                      ref={btnComecarRef}
+                      className={`btn-principal ${cursor.alvo === "comecar" ? "btn-foco-gesto" : ""}`}
+                      onClick={iniciarPartida}
+                    >
+                      Começar Partida
                     </button>
-                    <Link to="/" className="btn-secundario">
+                    <Link
+                      ref={btnVoltarRef}
+                      to="/"
+                      className={`btn-secundario ${cursor.alvo === "voltar" ? "btn-foco-gesto" : ""}`}
+                    >
                       Voltar ao Menu
                     </Link>
                   </div>
@@ -407,13 +497,21 @@ export default function Jogo() {
                     Conseguiste <strong>{pontos} pontos</strong>!
                   </p>
                   <div className="botoes-menu">
-                    <button className="btn-principal" onClick={iniciarJogo}>
+                    <button
+                      ref={btnComecarRef}
+                      className={`btn-principal ${cursor.alvo === "comecar" ? "btn-foco-gesto" : ""}`}
+                      onClick={iniciarPartida}
+                    >
                       Jogar Outra Vez
                     </button>
                     <Link to="/recordes" className="btn-secundario">
                       Ver Recordes
                     </Link>
-                    <Link to="/" className="btn-secundario">
+                    <Link
+                      ref={btnVoltarRef}
+                      to="/"
+                      className={`btn-secundario ${cursor.alvo === "voltar" ? "btn-foco-gesto" : ""}`}
+                    >
                       Menu Principal
                     </Link>
                   </div>
