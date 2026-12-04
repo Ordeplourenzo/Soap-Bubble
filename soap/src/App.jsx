@@ -313,7 +313,7 @@ export default function App() {
 
         {estado === "jogando" && (
           <div className="hud">
-            <span className="titulo-hud">Bola de Soap Bubble</span>
+            <span className="titulo-hud">Soap Bubble</span>
             <span className="placar">Pontos: {pontos}</span>
           </div>
         )}
@@ -321,7 +321,7 @@ export default function App() {
         {estado !== "jogando" && (
           <div className="overlay">
             <div className="cartao-inicio">
-              <h1>Bola de Soap Bubble</h1>
+              <h1>Soap Bubble</h1>
               <p>
                 Use as suas maos em frente a camara para rebentar as bolhas de
                 sabao!
