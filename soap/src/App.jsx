@@ -231,34 +231,63 @@ export default function App() {
 
     ctx.clearRect(0, 0, largura, altura);
 
-    const pontasDedos = [];
+    // 1. Detetar as duas maos e verificar se estao juntas (bater palmas)
+    let pontoPalma = null;
+
     if (state.handLandmarker && video.readyState >= 2) {
       const resultados = state.handLandmarker.detectForVideo(video, agora);
-      if (resultados.landmarks) {
-        for (const mao of resultados.landmarks) {
-          for (const idx of FINGERTIPS) {
-            const ponto = mao[idx];
-            const px = (1 - ponto.x) * largura;
-            const py = ponto.y * altura;
-            pontasDedos.push({ x: px, y: py });
+      const maos = resultados.landmarks || [];
+      const centrosMaos = [];
 
-            ctx.beginPath();
-            ctx.arc(px, py, 10, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(0, 242, 254, 0.8)";
-            ctx.shadowColor = "#00f2fe";
-            ctx.shadowBlur = 15;
-            ctx.fill();
-            ctx.shadowBlur = 0;
-          }
+      for (const mao of maos) {
+        // Ponto 9 e o centro da palma da mao no MediaPipe
+        const centro = mao[9];
+        const cx = (1 - centro.x) * largura;
+        const cy = centro.y * altura;
+        centrosMaos.push({ x: cx, y: cy });
+
+        // Desenhar indicador visual no centro de cada mao
+        ctx.beginPath();
+        ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      // Se detetou 2 maos, verifica a distancia entre elas
+      if (centrosMaos.length === 2) {
+        const dx = centrosMaos[0].x - centrosMaos[1].x;
+        const dy = centrosMaos[0].y - centrosMaos[1].y;
+        const distanciaMaos = Math.hypot(dx, dy);
+
+        // Distancia menor que 120px = maos juntas (palma!)
+        if (distanciaMaos < 120) {
+          const midX = (centrosMaos[0].x + centrosMaos[1].x) / 2;
+          const midY = (centrosMaos[0].y + centrosMaos[1].y) / 2;
+          pontoPalma = { x: midX, y: midY };
+
+          // Efeito visual de energia ao juntar as duas maos
+          ctx.beginPath();
+          ctx.arc(midX, midY, 45, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(250, 204, 21, 0.25)";
+          ctx.fill();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = "#facc15";
+          ctx.shadowColor = "#facc15";
+          ctx.shadowBlur = 20;
+          ctx.stroke();
+          ctx.shadowBlur = 0;
         }
       }
     }
 
+    // 2. Gerar novas bolhas a cada 650ms
     if (agora - state.ultimoSpawn > 650) {
       state.bolhas.push(criarBolha(largura));
       state.ultimoSpawn = agora;
     }
 
+    // 3. Atualizar bolhas e rebentar APENAS com o bater das duas maos
     let pontosGanhos = 0;
     state.bolhas = state.bolhas.filter((b) => {
       b.y += b.velY;
@@ -266,11 +295,15 @@ export default function App() {
       b.x += Math.sin(b.faseOscilacao) * 1.1;
       b.matiz = (b.matiz + 0.6) % 360;
 
-      const rebentou = pontasDedos.some((dedo) => {
-        const dx = dedo.x - b.x;
-        const dy = dedo.y - b.y;
-        return Math.hypot(dx, dy) < b.raio + 12;
-      });
+      let rebentou = false;
+      if (pontoPalma) {
+        const dx = pontoPalma.x - b.x;
+        const dy = pontoPalma.y - b.y;
+        // Raio generoso de 45px da palma + raio da bolha
+        if (Math.hypot(dx, dy) < b.raio + 45) {
+          rebentou = true;
+        }
+      }
 
       if (rebentou) {
         pontosGanhos += 10;
@@ -287,6 +320,7 @@ export default function App() {
       setPontos((p) => p + pontosGanhos);
     }
 
+    // 4. Atualizar particulas
     state.particulas = state.particulas.filter((p) => {
       p.x += p.vx;
       p.y += p.vy;
