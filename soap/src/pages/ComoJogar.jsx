@@ -1,9 +1,27 @@
-import { Link } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import CursorGestos from "../components/CursorGestos";
 
 export default function ComoJogar() {
+  const navigate = useNavigate();
+  const btnJogarRef = useRef(null);
+  const btnVoltarRef = useRef(null);
+  const [alvo, setAlvo] = useState("");
+
+  const botoes = useMemo(
+    () => [
+      { id: "jogar", ref: btnJogarRef, acao: () => navigate("/jogar") },
+      { id: "voltar", ref: btnVoltarRef, acao: () => navigate("/") },
+    ],
+    [navigate],
+  );
+
   return (
     <div className="pagina-centro">
-      <div className="cartao-menu">
+      <CursorGestos botoes={botoes} onAlvoChange={setAlvo} />
+
+      <div className="cartao-menu" style={{ zIndex: 10 }}>
+        <span className="emblema">Aponta o dedo indicador</span>
         <h1>Como Jogar</h1>
         <ul className="lista-regras">
           <li>
@@ -26,10 +44,18 @@ export default function ComoJogar() {
         </ul>
 
         <div className="botoes-menu">
-          <Link to="/jogar" className="btn-principal">
+          <Link
+            ref={btnJogarRef}
+            to="/jogar"
+            className={`btn-principal ${alvo === "jogar" ? "btn-foco-gesto" : ""}`}
+          >
             Começar Partida
           </Link>
-          <Link to="/" className="btn-secundario">
+          <Link
+            ref={btnVoltarRef}
+            to="/"
+            className={`btn-secundario ${alvo === "voltar" ? "btn-foco-gesto" : ""}`}
+          >
             Voltar ao Menu
           </Link>
         </div>
