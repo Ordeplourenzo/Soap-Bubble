@@ -4,15 +4,138 @@
   padding: 0;
 }
 
-body {
-  background: #090d16;
-  color: #ffffff;
-  font-family:
-    "Segoe UI",
-    system-ui,
-    -apple-system,
-    sans-serif;
-  overflow: hidden;
+.pagina-centro {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at top, #1e293b 0%, #090d16 100%);
+  padding: 20px;
+}
+
+.cartao-menu {
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
+  padding: 40px 32px;
+  border-radius: 24px;
+  background: rgba(30, 41, 59, 0.82);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+.emblema {
+  display: inline-block;
+  padding: 5px 14px;
+  margin-bottom: 14px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.cartao-menu h1 {
+  font-size: 2rem;
+  margin-bottom: 14px;
+  background: linear-gradient(90deg, #38bdf8, #e879f9, #f472b6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.cartao-menu p {
+  color: #cbd5e1;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  margin-bottom: 26px;
+}
+
+.botoes-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.btn-principal,
+.btn-secundario,
+.btn-perigo {
+  display: block;
+  width: 100%;
+  padding: 14px 24px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  border-radius: 999px;
+  text-decoration: none;
+  cursor: pointer;
+  border: none;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+
+.btn-principal {
+  color: #090d16;
+  background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.45);
+}
+
+.btn-principal:hover {
+  transform: scale(1.03);
+}
+
+.btn-secundario {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.btn-secundario:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.btn-perigo {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}
+
+.lista-regras {
+  text-align: left;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 28px;
+  color: #e2e8f0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+.lista-recordes {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+.lista-recordes li {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.lista-recordes strong {
+  color: #facc15;
 }
 
 .jogo-wrapper {
@@ -20,11 +143,6 @@ body {
   inset: 0;
   width: 100vw;
   height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 0;
 }
 
 .palco {
@@ -32,7 +150,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at center, #162238 0%, #090d16 100%);
+  background: #090d16;
 }
 
 .webcam-espelhada {
@@ -64,24 +182,32 @@ body {
   align-items: center;
   padding: 14px 24px;
   border-radius: 16px;
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(15, 23, 42, 0.65);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
   z-index: 10;
 }
 
-.titulo-hud {
-  font-size: 1.2rem;
+.btn-sair {
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  text-decoration: none;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  font-size: 0.95rem;
+}
+
+.tempo {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #facc15;
 }
 
 .placar {
-  font-size: 1.4rem;
+  font-size: 1.3rem;
   font-weight: 800;
   color: #38bdf8;
-  text-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
 }
 
 .overlay {
@@ -96,49 +222,9 @@ body {
   padding: 20px;
 }
 
-.cartao-inicio {
-  max-width: 460px;
-  text-align: center;
-  padding: 40px 32px;
-  border-radius: 24px;
-  background: rgba(30, 41, 59, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-}
-
-.cartao-inicio h1 {
-  font-size: 2rem;
-  margin-bottom: 12px;
-  background: linear-gradient(90deg, #38bdf8, #e879f9, #f472b6);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.cartao-inicio p {
-  color: #cbd5e1;
-  font-size: 1.05rem;
-  line-height: 1.5;
-  margin-bottom: 28px;
-}
-
-.btn-jogar {
-  padding: 14px 32px;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #090d16;
-  background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-  transition:
-    transform 0.2s,
-    box-shadow 0.2s;
-  box-shadow: 0 0 24px rgba(56, 189, 248, 0.5);
-}
-
-.btn-jogar:hover {
-  transform: scale(1.05);
-  box-shadow: 0 0 32px rgba(56, 189, 248, 0.8);
+.pontuacao-final {
+  font-size: 1.3rem !important;
+  color: #facc15 !important;
 }
 
 .status-msg {
@@ -151,5 +237,4 @@ body {
   background: rgba(239, 68, 68, 0.15);
   padding: 12px;
   border-radius: 10px;
-  font-size: 0.95rem;
 }
