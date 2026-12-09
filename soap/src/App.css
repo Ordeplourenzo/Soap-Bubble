@@ -104,7 +104,6 @@
   background: rgba(239, 68, 68, 0.15);
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
-
 .lista-regras {
   text-align: left;
   list-style: none;
@@ -158,9 +157,8 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transform: scaleX(-1);
-  filter: brightness(0.85) contrast(1.05);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .camada-jogo {
@@ -168,7 +166,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   pointer-events: none;
 }
 
@@ -238,7 +236,7 @@
   padding: 12px;
   border-radius: 10px;
 }
-/* Estilos do Menu por Gestos */
+
 .webcam-menu-fundo {
   position: fixed;
   inset: 0;

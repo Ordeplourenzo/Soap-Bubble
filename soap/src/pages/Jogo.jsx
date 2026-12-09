@@ -214,6 +214,12 @@ export default function Jogo() {
         const agora = performance.now();
         ctx.clearRect(0, 0, largura, altura);
 
+        ctx.save();
+        ctx.translate(largura, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, 0, 0, largura, altura);
+        ctx.restore();
+
         const resultados = state.handLandmarker.detectForVideo(video, agora);
         const maos = resultados.landmarks || [];
 
@@ -255,6 +261,9 @@ export default function Jogo() {
         }
 
         if (state.modo === "jogando") {
+          const base = Math.min(largura, altura);
+          const limitePalma = largura < altura ? base * 0.28 : largura * 0.16;
+          const raioImpacto = largura < altura ? base * 0.14 : 75;
           let pontoPalma = null;
           const centrosMaos = [];
 
@@ -276,7 +285,6 @@ export default function Jogo() {
             const mao1 = centrosMaos.at(0);
             const mao2 = centrosMaos.at(1);
             const distanciaMaos = Math.hypot(mao1.x - mao2.x, mao1.y - mao2.y);
-            const limitePalma = largura * 0.16;
 
             ctx.beginPath();
             ctx.moveTo(mao1.x, mao1.y);
@@ -289,7 +297,7 @@ export default function Jogo() {
             ctx.stroke();
 
             if (distanciaMaos < limitePalma) {
-              state.palmaAte = agora + 220;
+              state.palmaAte = agora + 320;
               state.ultimoPontoPalma = {
                 x: (mao1.x + mao2.x) / 2,
                 y: (mao1.y + mao2.y) / 2,
@@ -300,7 +308,7 @@ export default function Jogo() {
           if (agora < state.palmaAte && state.ultimoPontoPalma) {
             pontoPalma = state.ultimoPontoPalma;
             ctx.beginPath();
-            ctx.arc(pontoPalma.x, pontoPalma.y, 75, 0, Math.PI * 2);
+            ctx.arc(pontoPalma.x, pontoPalma.y, raioImpacto, 0, Math.PI * 2);
             ctx.fillStyle = "rgba(250, 204, 21, 0.28)";
             ctx.fill();
             ctx.lineWidth = 4;
@@ -322,7 +330,8 @@ export default function Jogo() {
 
             if (
               pontoPalma &&
-              Math.hypot(pontoPalma.x - b.x, pontoPalma.y - b.y) < b.raio + 75
+              Math.hypot(pontoPalma.x - b.x, pontoPalma.y - b.y) <
+                b.raio + raioImpacto
             ) {
               pontosGanhos += 10;
               criarParticulas(b.x, b.y, b.matiz);
@@ -386,7 +395,11 @@ export default function Jogo() {
         jogoRef.current.handLandmarker = landmarker;
 
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 1280, height: 720, facingMode: "user" },
+          video: {
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: "user",
+          },
           audio: false,
         });
 
