@@ -73,7 +73,6 @@ export default function Jogo() {
     faceDetector: null,
     audioCtx: null,
     animId: null,
-    ultimoSpawn: 0,
     ultimoSpawnDourada: 0,
   });
 
@@ -379,6 +378,11 @@ export default function Jogo() {
 
           let pontosGanhos = 0;
           state.bolhas = state.bolhas.filter((b) => {
+            b.y += b.velY;
+            b.faseOscilacao += b.velOscilacao;
+            b.x += Math.sin(b.faseOscilacao) * 1.1;
+            b.matiz = (b.matiz + 0.6) % 360;
+
             const rebentouDourada =
               b.dourada &&
               pontoCabeca &&
@@ -394,17 +398,6 @@ export default function Jogo() {
             if (rebentouDourada || rebentouNormal) {
               pontosGanhos += b.pontos;
               criarParticulas(b.x, b.y, b.dourada ? 45 : b.matiz);
-              tocarSomPop(state.audioCtx);
-              return false;
-            }
-
-            if (
-              pontoPalma &&
-              Math.hypot(pontoPalma.x - b.x, pontoPalma.y - b.y) <
-                b.raio + raioImpacto
-            ) {
-              pontosGanhos += b.pontos;
-              criarParticulas(b.x, b.y, b.matiz);
               tocarSomPop(state.audioCtx);
               return false;
             }
@@ -519,9 +512,9 @@ export default function Jogo() {
       if (jogoRef.current.animId) cancelAnimationFrame(jogoRef.current.animId);
       if (jogoRef.current.handLandmarker)
         jogoRef.current.handLandmarker.close();
+      if (jogoRef.current.faceDetector) jogoRef.current.faceDetector.close();
       if (videoRef.current?.srcObject) {
         videoRef.current.srcObject.getTracks().forEach((t) => t.stop());
-        if (jogoRef.current.faceDetector) jogoRef.current.faceDetector.close();
       }
     };
   }, [navigate]);
