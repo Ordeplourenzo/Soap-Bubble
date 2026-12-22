@@ -352,27 +352,28 @@ export default function Jogo() {
             state.ultimoSpawnDourada = agora;
           }
 
-          // Detetar posicao da cabeca para rebentar bolhas douradas
           let pontoCabeca = null;
           if (state.faceDetector) {
-            const resRosto = state.faceDetector.detectForVideo(video, agora);
-            const detecoes = resRosto.detections || [];
-            if (detecoes.length > 0) {
-              const box = detecoes.at(0).boundingBox;
-              // Inverter X por causa do espelho e apontar para a zona da testa/topo da cabeca
-              const hx = largura - (box.originX + box.width / 2);
-              const hy = box.originY + box.height * 0.25;
-              const raioCabeca = Math.max(box.width * 0.48, 45);
-              pontoCabeca = { x: hx, y: hy, raio: raioCabeca };
+            try {
+              const resRosto = state.faceDetector.detectForVideo(video, agora);
+              const detecoes = resRosto.detections || [];
+              if (detecoes.length > 0) {
+                const box = detecoes.at(0).boundingBox;
+                const hx = largura - (box.originX + box.width / 2);
+                const hy = box.originY + box.height * 0.25;
+                const raioCabeca = Math.max(box.width * 0.48, 45);
+                pontoCabeca = { x: hx, y: hy, raio: raioCabeca };
 
-              // Aro visual dourado na cabeca
-              ctx.beginPath();
-              ctx.arc(hx, hy, raioCabeca, 0, Math.PI * 2);
-              ctx.strokeStyle = "rgba(250, 204, 21, 0.75)";
-              ctx.lineWidth = 3;
-              ctx.setLineDash([8, 6]);
-              ctx.stroke();
-              ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.arc(hx, hy, raioCabeca, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(250, 204, 21, 0.75)";
+                ctx.lineWidth = 3;
+                ctx.setLineDash([8, 6]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+              }
+            } catch {
+              // Se falhar num frame, nao interrompe a queda das bolhas
             }
           }
 
