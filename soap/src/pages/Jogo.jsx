@@ -341,7 +341,7 @@ export default function Jogo() {
             ctx.stroke();
           }
 
-          if (agora - state.ultimoSpawn > 750) {
+          if (agora - state.ultimoSpawn > 1500) {
             state.bolhas.push(criarBolha(largura));
             state.ultimoSpawn = agora;
           }
@@ -359,8 +359,8 @@ export default function Jogo() {
               if (detecoes.length > 0) {
                 const box = detecoes.at(0).boundingBox;
                 const hx = largura - (box.originX + box.width / 2);
-                const hy = box.originY + box.height * 0.25;
-                const raioCabeca = Math.max(box.width * 0.48, 45);
+                const hy = box.originY + box.height * 0.12;
+                const raioCabeca = Math.max(box.width * 0.24, 24);
                 pontoCabeca = { x: hx, y: hy, raio: raioCabeca };
 
                 ctx.beginPath();
