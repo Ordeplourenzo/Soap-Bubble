@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { HandLandmarker } from "@mediapipe/tasks-vision";
+import { HandLandmarker, FaceDetector } from "@mediapipe/tasks-vision";
 
 function tocarSomPop(audioCtx) {
   if (!audioCtx) return;
@@ -70,6 +70,7 @@ export default function Jogo() {
     alvoAtual: "",
     inicioHover: 0,
     handLandmarker: null,
+    faceDetector: null,
     audioCtx: null,
     animId: null,
     ultimoSpawn: 0,
@@ -351,12 +352,50 @@ export default function Jogo() {
             state.ultimoSpawnDourada = agora;
           }
 
+          // Detetar posicao da cabeca para rebentar bolhas douradas
+          let pontoCabeca = null;
+          if (state.faceDetector) {
+            const resRosto = state.faceDetector.detectForVideo(video, agora);
+            const detecoes = resRosto.detections || [];
+            if (detecoes.length > 0) {
+              const box = detecoes.at(0).boundingBox;
+              // Inverter X por causa do espelho e apontar para a zona da testa/topo da cabeca
+              const hx = largura - (box.originX + box.width / 2);
+              const hy = box.originY + box.height * 0.25;
+              const raioCabeca = Math.max(box.width * 0.48, 45);
+              pontoCabeca = { x: hx, y: hy, raio: raioCabeca };
+
+              // Aro visual dourado na cabeca
+              ctx.beginPath();
+              ctx.arc(hx, hy, raioCabeca, 0, Math.PI * 2);
+              ctx.strokeStyle = "rgba(250, 204, 21, 0.75)";
+              ctx.lineWidth = 3;
+              ctx.setLineDash([8, 6]);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+
           let pontosGanhos = 0;
           state.bolhas = state.bolhas.filter((b) => {
-            b.y += b.velY;
-            b.faseOscilacao += b.velOscilacao;
-            b.x += Math.sin(b.faseOscilacao) * 1.1;
-            b.matiz = (b.matiz + 0.6) % 360;
+            const rebentouDourada =
+              b.dourada &&
+              pontoCabeca &&
+              Math.hypot(pontoCabeca.x - b.x, pontoCabeca.y - b.y) <
+                b.raio + pontoCabeca.raio;
+
+            const rebentouNormal =
+              !b.dourada &&
+              pontoPalma &&
+              Math.hypot(pontoPalma.x - b.x, pontoPalma.y - b.y) <
+                b.raio + raioImpacto;
+
+            if (rebentouDourada || rebentouNormal) {
+              pontosGanhos += b.pontos;
+              criarParticulas(b.x, b.y, b.dourada ? 45 : b.matiz);
+              tocarSomPop(state.audioCtx);
+              return false;
+            }
 
             if (
               pontoPalma &&
@@ -422,7 +461,27 @@ export default function Jogo() {
           landmarker.close();
           return;
         }
+
         jogoRef.current.handLandmarker = landmarker;
+        const faceModelUrl = "/blaze_face_short_range.tflite";
+        let faceDetector;
+        try {
+          faceDetector = await FaceDetector.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: faceModelUrl, delegate: "GPU" },
+            runningMode: "VIDEO",
+          });
+        } catch {
+          faceDetector = await FaceDetector.createFromOptions(vision, {
+            baseOptions: { modelAssetPath: faceModelUrl, delegate: "CPU" },
+            runningMode: "VIDEO",
+          });
+        }
+
+        if (!ativo) {
+          faceDetector.close();
+          return;
+        }
+        jogoRef.current.faceDetector = faceDetector;
 
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
@@ -461,6 +520,7 @@ export default function Jogo() {
         jogoRef.current.handLandmarker.close();
       if (videoRef.current?.srcObject) {
         videoRef.current.srcObject.getTracks().forEach((t) => t.stop());
+        if (jogoRef.current.faceDetector) jogoRef.current.faceDetector.close();
       }
     };
   }, [navigate]);
