@@ -50,7 +50,7 @@ export default function Jogo() {
   const [estado, setEstado] = useState("carregando");
   const [erroMsg, setErroMsg] = useState("");
   const [pontos, setPontos] = useState(0);
-  const [tempoRestante, setTempoRestante] = useState(60);
+  const [tempoRestante, setTempoRestante] = useState(300);
   const [cursor, setCursor] = useState({
     visivel: false,
     x: 0,
@@ -72,6 +72,8 @@ export default function Jogo() {
     handLandmarker: null,
     audioCtx: null,
     animId: null,
+    ultimoSpawn: 0,
+    ultimoSpawnDourada: 0,
   });
 
   const atualizarModo = (novoEstado) => {
@@ -84,15 +86,15 @@ export default function Jogo() {
       jogoRef.current.audioCtx = new AudioContext();
     }
 
-    jogoRef.current.bolhas = [];
-    jogoRef.current.particulas = [];
-    jogoRef.current.ultimoSpawn = performance.now();
+    const agora = performance.now();
+    jogoRef.current.ultimoSpawn = agora;
+    jogoRef.current.ultimoSpawnDourada = agora;
     jogoRef.current.pontosAtuais = 0;
     jogoRef.current.palmaAte = 0;
     jogoRef.current.alvoAtual = "";
     setCursor({ visivel: false, x: 0, y: 0, progresso: 0, alvo: "" });
     setPontos(0);
-    setTempoRestante(60);
+    setTempoRestante(300);
     atualizarModo("jogando");
   };
 
@@ -112,16 +114,18 @@ export default function Jogo() {
     return () => clearInterval(intervalo);
   }, [estado]);
 
-  const criarBolha = (largura) => {
-    const raio = 30 + Math.random() * 28;
+  const criarBolha = (largura, dourada = false) => {
+    const raio = dourada ? 42 : 30 + Math.random() * 28;
     return {
       x: raio + Math.random() * (largura - raio * 2),
       y: -raio - 10,
       raio,
-      velY: 1.1 + Math.random() * 1.4,
+      velY: dourada ? 1.8 : 1.1 + Math.random() * 1.4,
       faseOscilacao: Math.random() * Math.PI * 2,
       velOscilacao: 0.02 + Math.random() * 0.03,
-      matiz: Math.floor(Math.random() * 360),
+      matiz: dourada ? 45 : Math.floor(Math.random() * 360),
+      dourada,
+      pontos: dourada ? 50 : 10,
     };
   };
 
@@ -152,18 +156,29 @@ export default function Jogo() {
       0,
       b.raio,
     );
-    grad.addColorStop(0, "rgba(255, 255, 255, 0.35)");
-    grad.addColorStop(0.55, `hsla(${b.matiz}, 85%, 70%, 0.12)`);
-    grad.addColorStop(0.85, `hsla(${(b.matiz + 120) % 360}, 90%, 65%, 0.35)`);
-    grad.addColorStop(1, `hsla(${(b.matiz + 240) % 360}, 95%, 75%, 0.75)`);
+
+    if (b.dourada) {
+      grad.addColorStop(0, "rgba(255, 255, 255, 0.9)");
+      grad.addColorStop(0.45, "rgba(253, 224, 71, 0.65)");
+      grad.addColorStop(0.85, "rgba(245, 158, 11, 0.85)");
+      grad.addColorStop(1, "rgba(217, 119, 6, 0.95)");
+      ctx.shadowColor = "#facc15";
+      ctx.shadowBlur = 22;
+    } else {
+      grad.addColorStop(0, "rgba(255, 255, 255, 0.35)");
+      grad.addColorStop(0.55, `hsla(${b.matiz}, 85%, 70%, 0.12)`);
+      grad.addColorStop(0.85, `hsla(${(b.matiz + 120) % 360}, 90%, 65%, 0.35)`);
+      grad.addColorStop(1, `hsla(${(b.matiz + 240) % 360}, 95%, 75%, 0.75)`);
+    }
 
     ctx.beginPath();
     ctx.arc(0, 0, b.raio, 0, Math.PI * 2);
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.lineWidth = 1.8;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+    ctx.lineWidth = b.dourada ? 3 : 1.8;
+    ctx.strokeStyle = b.dourada ? "#fef08a" : "rgba(255, 255, 255, 0.65)";
     ctx.stroke();
+    ctx.shadowBlur = 0;
 
     ctx.beginPath();
     ctx.ellipse(
@@ -177,8 +192,18 @@ export default function Jogo() {
     );
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     ctx.fill();
+
+    if (b.dourada) {
+      ctx.fillStyle = "#78350f";
+      ctx.font = "bold 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("+50", 0, 2);
+    }
+
     ctx.restore();
   };
+
   useEffect(() => {
     let ativo = true;
 
@@ -320,6 +345,11 @@ export default function Jogo() {
             state.bolhas.push(criarBolha(largura));
             state.ultimoSpawn = agora;
           }
+          // Bolha dourada a cada 30 segundos (30000 ms) enquanto a partida decorre (ate 5 min)
+          if (agora - state.ultimoSpawnDourada >= 30000) {
+            state.bolhas.push(criarBolha(largura, true));
+            state.ultimoSpawnDourada = agora;
+          }
 
           let pontosGanhos = 0;
           state.bolhas = state.bolhas.filter((b) => {
@@ -333,7 +363,7 @@ export default function Jogo() {
               Math.hypot(pontoPalma.x - b.x, pontoPalma.y - b.y) <
                 b.raio + raioImpacto
             ) {
-              pontosGanhos += 10;
+              pontosGanhos += b.pontos;
               criarParticulas(b.x, b.y, b.matiz);
               tocarSomPop(state.audioCtx);
               return false;
@@ -459,7 +489,11 @@ export default function Jogo() {
             <Link to="/" className="btn-sair">
               Sair
             </Link>
-            <span className="tempo">Tempo: {tempoRestante}s</span>
+            <span className="tempo">
+              Tempo: {String(Math.floor(tempoRestante / 60)).padStart(2, "0")}:
+              {String(tempoRestante % 60).padStart(2, "0")}
+            </span>
+
             <span className="placar">Pontos: {pontos}</span>
           </div>
         )}
