@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { HandLandmarker, FaceDetector } from "@mediapipe/tasks-vision";
+import { useVento } from "../hooks/useVento";
 
 function tocarSomPop(audioCtx) {
   if (!audioCtx) return;
@@ -46,6 +47,7 @@ export default function Jogo() {
   const canvasRef = useRef(null);
   const btnComecarRef = useRef(null);
   const btnVoltarRef = useRef(null);
+  const vento = useVento();
 
   const [estado, setEstado] = useState("carregando");
   const [erroMsg, setErroMsg] = useState("");
@@ -224,6 +226,10 @@ export default function Jogo() {
     const loopPrincipal = () => {
       if (!ativo) return;
       const state = jogoRef.current;
+      const ventoRef = useRef(vento);
+      useEffect(() => {
+        ventoRef.current = vento;
+      }, [vento]);
       const video = videoRef.current;
       const canvas = canvasRef.current;
 
@@ -380,7 +386,12 @@ export default function Jogo() {
           state.bolhas = state.bolhas.filter((b) => {
             b.y += b.velY;
             b.faseOscilacao += b.velOscilacao;
-            b.x += Math.sin(b.faseOscilacao) * 1.1;
+            const empurraoVento = ventoRef.current?.empurraoX || 0;
+            b.x += Math.sin(b.faseOscilacao) * 1.1 + empurraoVento;
+
+            // Se o vento empurrar a bolha para fora da margem lateral, ela entra pelo lado oposto
+            if (b.x - b.raio > largura) b.x = -b.raio;
+            if (b.x + b.raio < 0) b.x = largura + b.raio;
             b.matiz = (b.matiz + 0.6) % 360;
 
             const rebentouDourada =
@@ -543,6 +554,10 @@ export default function Jogo() {
             <Link to="/" className="btn-sair">
               Sair
             </Link>
+            <span className="tempo">
+              Vento: {vento.velocidade.toFixed(1)} km/h{" "}
+              {vento.empurraoX >= 0 ? "→" : "←"}
+            </span>
             <span className="tempo">
               Tempo: {String(Math.floor(tempoRestante / 60)).padStart(2, "0")}:
               {String(tempoRestante % 60).padStart(2, "0")}
