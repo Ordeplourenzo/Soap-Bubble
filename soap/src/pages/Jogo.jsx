@@ -48,6 +48,10 @@ export default function Jogo() {
   const btnComecarRef = useRef(null);
   const btnVoltarRef = useRef(null);
   const vento = useVento();
+  const ventoRef = useRef(vento);
+  useEffect(() => {
+    ventoRef.current = vento;
+  }, [vento]);
 
   const [estado, setEstado] = useState("carregando");
   const [erroMsg, setErroMsg] = useState("");
@@ -226,10 +230,6 @@ export default function Jogo() {
     const loopPrincipal = () => {
       if (!ativo) return;
       const state = jogoRef.current;
-      const ventoRef = useRef(vento);
-      useEffect(() => {
-        ventoRef.current = vento;
-      }, [vento]);
       const video = videoRef.current;
       const canvas = canvasRef.current;
 

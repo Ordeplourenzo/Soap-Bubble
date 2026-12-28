@@ -14,6 +14,7 @@ export function useVento() {
     async function obterVento(lat, lon) {
       try {
         const url = `https://open-meteo.com{lat}&longitude=${lon}&current=wind_speed_10m,wind_direction_10m`;
+
         const resposta = await fetch(url);
         const dados = await resposta.json();
 
