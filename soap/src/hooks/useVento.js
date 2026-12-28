@@ -14,7 +14,7 @@ export function useVento() {
     async function obterVento(lat, lon) {
       try {
         const url = new URL("https://open-meteo.com");
-        url.hostname = "https://open-meteo.com";
+        url.hostname = "api." + url.hostname;
         url.pathname = "/v1/forecast";
         url.searchParams.set("latitude", lat);
         url.searchParams.set("longitude", lon);
