@@ -38,7 +38,7 @@ export default function ComoJogar() {
             pontos).
           </li>
           <li>
-            <strong>4. Tempo limite:</strong> Tens 60 segundos para bater o teu
+            <strong>4. Tempo limite:</strong> Tens 5 minutos para bater o teu
             recorde!
           </li>
         </ul>
