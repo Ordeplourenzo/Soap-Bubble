@@ -132,10 +132,13 @@ export default function CursorGestos({ botoes, onAlvoChange }) {
       st.animId = requestAnimationFrame(loop);
     };
 
-    iniciar();
+    const timerInicio = setTimeout(() => {
+      if (ativo) iniciar();
+    }, 500);
 
     return () => {
       ativo = false;
+      clearTimeout(timerInicio);
       stateRef.current.rodando = false;
       if (stateRef.current.animId)
         cancelAnimationFrame(stateRef.current.animId);

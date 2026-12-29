@@ -148,10 +148,13 @@ export default function Inicio() {
       st.animId = requestAnimationFrame(detetarCursor);
     };
 
-    iniciarGestosMenu();
+    const timerInicio = setTimeout(() => {
+      if (ativo) iniciarGestosMenu();
+    }, 500);
 
     return () => {
       ativo = false;
+      clearTimeout(timerInicio);
       estadoRef.current.rodando = false;
       if (estadoRef.current.animId)
         cancelAnimationFrame(estadoRef.current.animId);
